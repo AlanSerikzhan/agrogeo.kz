@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroGeo KZ — Геоаналитика сельского хозяйства</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            agro: {
+              50: '#f3f7f2',
+              100: '#e2ece0',
+              500: '#2d6a4f',
+              600: '#1b4332',
+              700: '#143325',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    }
+    .leaflet-container {
+      font-family: inherit;
+      z-index: 1;
+    }
+  </style>
+</head>
+<body class="bg-agro-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100 transition-colors duration-200 antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-agro-600 dark:bg-agro-700 text-white shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-amber-500 text-stone-950 flex items-center justify-center shrink-0">
+          <i data-lucide="sprout" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <div class="font-bold text-base sm:text-lg leading-tight tracking-tight">AgroGeo <span class="text-amber-400">KZ</span></div>
+          <div class="text-[11px] text-emerald-200/90 hidden sm:block">Геоинформационный анализ АПК · Костанайская область и РК</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="themeToggle" type="button" aria-label="Переключить тему" class="p-2 rounded-lg bg-agro-700/60 hover:bg-agro-500 text-white transition-colors">
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+        <button id="tabRegionBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white text-agro-700 shadow-sm transition-colors">
+          Районы области
+        </button>
+        <button id="tabNationalBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-emerald-100 hover:bg-agro-500 transition-colors">
+          Динамика РК
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+
+    <!-- KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-emerald-900/10 dark:border-stone-800 shadow-sm">
+        <div class="text-xs text-stone-500 dark:text-stone-400 font-medium">Зерновые (Костанайская обл., 2026)</div>
+        <div class="text-xl sm:text-2xl font-bold text-agro-600 dark:text-emerald-400 mt-1">6,0 млн т</div>
+        <div class="text-xs text-emerald-700 mt-0.5">ср. урожайность 14,9 ц/га</div>
+      </div>
+      <div class="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-emerald-900/10 dark:border-stone-800 shadow-sm">
+        <div class="text-xs text-stone-500 dark:text-stone-400 font-medium">Масличные культуры (2026)</div>
+        <div class="text-xl sm:text-2xl font-bold text-agro-600 mt-1">1,0 млн т</div>
+        <div class="text-xs text-amber-700 mt-0.5">площадь 1,1 млн га (+1,5× за 5 лет)</div>
+      </div>
+      <div class="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-emerald-900/10 dark:border-stone-800 shadow-sm">
+        <div class="text-xs text-stone-500 dark:text-stone-400 font-medium">Зернобобовые (тренд 5 лет)</div>
+        <div class="text-xl sm:text-2xl font-bold text-agro-600 mt-1">×3,3</div>
+        <div class="text-xs text-stone-500 mt-0.5">рост посевных площадей</div>
+      </div>
+      <div class="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-emerald-900/10 dark:border-stone-800 shadow-sm">
+        <div class="text-xs text-stone-500 dark:text-stone-400 font-medium">Урожайность по РК (2025)</div>
+        <div class="text-xl sm:text-2xl font-bold text-agro-600 mt-1">16,3 ц/га</div>
+        <div class="text-xs text-emerald-700 mt-0.5">+7,2% к уровню 2024 года</div>
+      </div>
+    </section>
+
+    <!-- View 1: Regional Map & Algorithm Analysis -->
+    <section id="regionView" class="space-y-6">
+      <div class="grid lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Map Column -->
+        <div class="lg:col-span-7 bg-white dark:bg-stone-900 rounded-2xl border border-emerald-900/10 dark:border-stone-800 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-stone-200/80 dark:border-stone-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="font-bold text-base sm:text-lg text-stone-900 dark:text-stone-100">Интерактивная карта агроклиматических зон</h1>
+              <p class="text-xs text-stone-500">Нажмите на район или любую точку на карте, чтобы рассчитать рекомендации</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="layerToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors flex items-center gap-1.5">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                <span id="layerLabel">Спутник</span>
+              </button>
+              <button id="resetMapBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors">
+                Сброс
+              </button>
+            </div>
+          </div>
+
+          <!-- Map Container with Explicit Height -->
+          <div id="map" class="w-full" style="height: 410px;"></div>
+
+          <!-- Coordinates Input Bar (inspired by GreenAcres) -->
+          <div class="p-4 bg-stone-50 dark:bg-stone-950/60 border-t border-stone-200/80 dark:border-stone-800 space-y-3">
+            <form id="coordForm" class="flex flex-col sm:flex-row gap-2.5">
+              <div class="relative flex-1">
+                <input id="coordInput" type="text" placeholder="Координаты: 53.2148, 63.6277" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-agro-500" />
+              </div>
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-agro-500 hover:bg-agro-600 text-white text-sm font-medium transition-colors shrink-0 flex items-center justify-center gap-2">
+                <i data-lucide="crosshair" class="w-4 h-4"></i>
+                <span>Анализировать точку</span>
+              </button>
+            </form>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> &gt;20 ц/га</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> 10–20 ц/га</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span> &lt;10 ц/га (риск засухи)</span>
+              </div>
+              <span id="clickedCoordReadout" class="font-mono text-[11px] text-stone-600 dark:text-stone-400">Точка: 53.2148, 63.6277</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Analysis & Algorithm Recommendations Panel -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white dark:bg-stone-900 rounded-2xl border border-emerald-900/10 dark:border-stone-800 shadow-sm p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span id="zoneBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 mb-1.5">Умеренно-влажная зона</span>
+                <h2 id="districtTitle" class="text-xl font-bold text-stone-900 dark:text-stone-100">Костанайский район</h2>
+                <p id="districtCoords" class="text-xs text-stone-500 font-mono mt-0.5">53.2148° N, 63.6277° E</p>
+              </div>
+              <button id="copySummaryBtn" type="button" title="Скопировать вывод для отчёта" class="p-2 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Yield Metrics -->
+            <div id="yieldGrid" class="grid grid-cols-3 gap-2.5"></div>
+
+            <!-- Algorithm Recommendation Box -->
+            <div class="p-4 rounded-xl bg-agro-50 dark:bg-stone-950/70 border border-emerald-900/10 dark:border-stone-800 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-sm font-semibold text-agro-700 dark:text-emerald-400">
+                  <i data-lucide="cpu" class="w-4 h-4 text-agro-500"></i>
+                  <span>Рекомендация алгоритма</span>
+                </div>
+                <span id="moistureScore" class="text-xs font-medium text-stone-600 dark:text-stone-400">Индекс влаги: 78/100</span>
+              </div>
+              <p id="algoSummary" class="text-xs sm:text-sm text-stone-700 dark:text-stone-300 leading-relaxed"></p>
+              <div class="space-y-2" id="cropScores"></div>
+            </div>
+
+            <!-- Quick District Selector -->
+            <div>
+              <label for="districtSelect" class="block text-xs font-medium text-stone-500 mb-1.5">Быстрый переход к району:</label>
+              <select id="districtSelect" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-agro-500"></select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- District Yield Comparison Chart -->
+      <div class="bg-white dark:bg-stone-900 rounded-2xl border border-emerald-900/10 dark:border-stone-800 shadow-sm p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="font-bold text-base text-stone-900 dark:text-stone-100">Урожайность зерновых по районам Костанайской области (2026, ц/га)</h3>
+            <p class="text-xs text-stone-500">Наглядно виден широтный градиент: от северных лесостепных районов к южным засушливым</p>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 self-start">Источник: данные акимата / 2026</span>
+        </div>
+        <div class="relative h-72">
+          <canvas id="districtChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 2: National Historical Trends (2021-2025) -->
+    <section id="nationalView" class="hidden space-y-6">
+      <div class="grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 bg-white dark:bg-stone-900 rounded-2xl border border-emerald-900/10 dark:border-stone-800 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="font-bold text-base sm:text-lg text-stone-900 dark:text-stone-100">Валовой сбор в Республике Казахстан (2021–2025, тыс. тонн)</h2>
+              <p class="text-xs text-stone-500">Историческая динамика зерновых (включая рис и бобовые) и масличных культур</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" data-series="all" class="nat-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-agro-600 text-white">Обе группы</button>
+              <button type="button" data-series="oil" class="nat-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-100 text-stone-700 hover:bg-stone-200">Масличные</button>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="nationalChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-white dark:bg-stone-900 rounded-2xl border border-emerald-900/10 dark:border-stone-800 shadow-sm p-5 space-y-4">
+          <h3 class="font-bold text-base text-stone-900 dark:text-stone-100">Аналитические выводы по РК</h3>
+          <div class="space-y-3 text-xs sm:text-sm text-stone-700 dark:text-stone-300 leading-relaxed">
+            <div class="p-3 rounded-xl bg-agro-50 dark:bg-stone-950/70 border border-emerald-900/10 dark:border-stone-800">
+              <div class="font-semibold text-agro-700 dark:text-emerald-400 mb-1">Тренд на диверсификацию</div>
+              Валовой сбор масличных культур в Казахстане вырос с <strong>2 430,1 тыс. т</strong> в 2021 г. до <strong>4 948,5 тыс. т</strong> в 2025 г. (+103,6%).
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-900/10 dark:border-amber-900/40">
+              <div class="font-semibold text-amber-800 dark:text-amber-400 mb-1">Климатическая волатильность</div>
+              Спад 2021 г. (16,38 млн т зерна) и 2023 г. (17,10 млн т) сменяется пиковыми сборами в благоприятные годы: 25,20 млн т (2024) и 25,95 млн т (2025).
+            </div>
+            <div class="p-3 rounded-xl bg-stone-50 dark:bg-stone-950/70 border border-stone-200 dark:border-stone-800">
+              <div class="font-semibold text-stone-800 dark:text-stone-200 mb-1">Масштабирование алгоритма</div>
+              Модель можно расширить на все 20 регионов РК, добавив к широте данные по осадкам мая–июля и типу почв (чернозёмы, каштановые, бурые).
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Methodology & Sources -->
+    <section class="bg-white dark:bg-stone-900 rounded-2xl border border-emerald-900/10 dark:border-stone-800 shadow-sm p-5">
+      <h3 class="font-bold text-sm sm:text-base text-stone-900 dark:text-stone-100 mb-2">Методика расчёта для научной работы</h3>
+      <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+        При выборе произвольной точки на карте алгоритм определяет расстояние до ближайшего опорного района по формуле гаверсинуса и оценивает агроклиматическую зону (лесостепная северная зона 53.3°–54.1° N, центральная степная 52.3°–53.3° N, южная сухостепная и полупустынная &lt;52.3° N). Источники статистики: Бюро национальной статистики АСПиР РК (2021–2025) и сводки Управления сельского хозяйства Костанайской области (2026).
+      </p>
+    </section>
+  </main>
+
+  <footer class="border-t border-emerald-900/10 dark:border-stone-800 bg-white/70 dark:bg-stone-900/70 py-4 mt-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500">
+      <div>AgroGeo KZ · Исследовательский геоинформационный прототип</div>
+      <div>Картография: ArcGIS World Topo / Imagery · Графики: Chart.js</div>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-agro-700 text-white text-xs sm:text-sm font-medium shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-300"></i>
+    <span id="toastMsg">Готово</span>
+  </div>
+
+  <script>
+    const districts = [
+      {
+        id: 'kostanay',
+        name: 'Костанайский район',
+        lat: 53.2148,
+        lng: 63.6277,
+        zone: 'Центрально-северная степная зона',
+        moisture: 76,
+        wheat: 18.0,
+        durum: 25.5,
+        barley: 23.0,
+        otherLabel: 'Твёрдая пшеница',
+        otherVal: '24–27 ц/га',
+        recommendation: 'Оптимальное сочетание мягкой и твёрдой пшеницы с ячменём. Рекомендуется расширять долю твёрдой пшеницы и масличных культур (лён, подсолнечник) для повышения рентабельности.',
+        crops: [
+          { name: 'Твёрдая пшеница', score: 92 },
+          { name: 'Ячмень', score: 86 },
+          { name: 'Лён масличный', score: 79 }
+        ]
+      },
+      {
+        id: 'uzunkol',
+        name: 'Узункольский район',
+        lat: 54.0375,
+        lng: 65.3378,
+        zone: 'Северная лесостепная зона',
+        moisture: 88,
+        wheat: 21.5,
+        durum: 25.0,
+        barley: 30.0,
+        otherLabel: 'Лён масличный',
+        otherVal: '~16 ц/га',
+        recommendation: 'Один из самых влагообеспеченных районов области: ячмень достигает 30–46 ц/га, твёрдая пшеница — до 27 ц/га. Высокий потенциал для высокомаржинального льна и интенсивных сортов зерновых.',
+        crops: [
+          { name: 'Ячмень пивоваренный/кормовой', score: 95 },
+          { name: 'Твёрдая пшеница', score: 90 },
+          { name: 'Лён масличный', score: 85 }
+        ]
+      },
+      {
+        id: 'sarykol',
+        name: 'Сарыкольский район',
+        lat: 53.3147,
+        lng: 65.5372,
+        zone: 'Северо-восточная лесостепная зона',
+        moisture: 90,
+        wheat: 30.0,
+        durum: 28.0,
+        barley: 26.0,
+        otherLabel: 'Горох (бобовые)',
+        otherVal: '25–30 ц/га',
+        recommendation: 'Лидер по урожайности пшеницы (25–35 ц/га) и зернобобовых (горох 25–30 ц/га). Алгоритм рекомендует севооборот «пшеница — горох — рапс/лён» для сохранения азота в почве.',
+        crops: [
+          { name: 'Пшеница мягкая', score: 96 },
+          { name: 'Горох / зернобобовые', score: 91 },
+          { name: 'Рапс / масличные', score: 82 }
+        ]
+      },
+      {
+        id: 'mendykara',
+        name: 'Мендыкаринский район',
+        lat: 53.8057,
+        lng: 64.1754,
+        zone: 'Северная лесостепная зона',
+        moisture: 84,
+        wheat: 20.5,
+        durum: 22.0,
+        barley: 17.5,
+        otherLabel: 'Пшеница (диапазон)',
+        otherVal: '15–26 ц/га',
+        recommendation: 'Стабильная северная зона с хорошей влагозарядкой. Подходит для диверсификации посевов: сочетание мягкой пшеницы, ячменя и кормовых трав для молочно-мясного животноводства.',
+        crops: [
+          { name: 'Пшеница мягкая', score: 89 },
+          { name: 'Ячмень', score: 83 },
+          { name: 'Кормовые и лён', score: 78 }
+        ]
+      },
+      {
+        id: 'karabalyk',
+        name: 'Карабалыкский район',
+        lat: 53.7473,
+        lng: 62.0620,
+        zone: 'Северо-западная степная зона',
+        moisture: 80,
+        wheat: 17.0,
+        durum: 19.5,
+        barley: 15.0,
+        otherLabel: 'Пшеница (диапазон)',
+        otherVal: '10–24 ц/га',
+        recommendation: 'Сильная зависимость от соблюдения агротехнологий (разброс 10–24 ц/га). Рекомендуется минимальная обработка почвы (No-Till) для удержания зимней влаги и посев засухоустойчивой пшеницы.',
+        crops: [
+          { name: 'Пшеница (интенсивные сорта)', score: 85 },
+          { name: 'Ячмень', score: 80 },
+          { name: 'Масличный лён', score: 75 }
+        ]
+      },
+      {
+        id: 'karasu',
+        name: 'Карасуский район',
+        lat: 52.4961,
+        lng: 65.0072,
+        zone: 'Центрально-восточная степная зона',
+        moisture: 64,
+        wheat: 12.5,
+        durum: 14.0,
+        barley: 17.5,
+        otherLabel: 'Ячмень (диапазон)',
+        otherVal: '15–20 ц/га',
+        recommendation: 'Контрастный район: средняя урожайность пшеницы 10–15 ц/га, но на передовых полях доходит до 40 ц/га. Ключевой фактор — влагосбережение и ранние сроки сева.',
+        crops: [
+          { name: 'Ячмень', score: 82 },
+          { name: 'Пшеница (влагосбережение)', score: 76 },
+          { name: 'Подсолнечник / лён', score: 72 }
+        ]
+      },
+      {
+        id: 'auliekol',
+        name: 'Аулиекольский район',
+        lat: 52.3604,
+        lng: 64.1363,
+        zone: 'Умеренно-засушливая степная зона',
+        moisture: 44,
+        wheat: 7.0,
+        durum: 6.5,
+        barley: 7.0,
+        otherLabel: 'Сафлор',
+        otherVal: '~5 ц/га',
+        recommendation: 'Высокий риск июльско-августовской засухи (снижение зерновых до 6–8 ц/га). Алгоритм советует сокращать долю влаголюбивой пшеницы в пользу сафлора, сорго и кормовых культур.',
+        crops: [
+          { name: 'Сафлор (засухоустойчивый)', score: 84 },
+          { name: 'Ячмень скороспелый', score: 71 },
+          { name: 'Житняк / кормовые', score: 78 }
+        ]
+      },
+      {
+        id: 'kamysty',
+        name: 'Камыстинский район',
+        lat: 51.9638,
+        lng: 61.7790,
+        zone: 'Южная сухостепная зона',
+        moisture: 28,
+        wheat: 2.0,
+        durum: 2.5,
+        barley: 2.0,
+        otherLabel: 'Риск выгорания',
+        otherVal: 'до 2 ц/га на юге',
+        recommendation: 'Критически низкая влагообеспеченность на южных участках (вплоть до выгорания ячменя). Целесообразно переводить низкопродуктивную пашню в пастбища и сеять засухоустойчивый сафлор.',
+        crops: [
+          { name: 'Пастбищные травы / житняк', score: 88 },
+          { name: 'Сафлор', score: 74 },
+          { name: 'Сорго кормовое', score: 70 }
+        ]
+      },
+      {
+        id: 'dzhangeldy',
+        name: 'Джангельдинский район (Торгай)',
+        lat: 49.6324,
+        lng: 63.4918,
+        zone: 'Южная полупустынная зона',
+        moisture: 22,
+        wheat: 4.5,
+        durum: 4.0,
+        barley: 4.5,
+        otherLabel: 'Специализация',
+        otherVal: 'Животноводство',
+        recommendation: 'Зерновые дают 4–5 ц/га из-за аридного климата. Географически оптимально развитие отгонного животноводства (мясное скотоводство, коневодство) с очаговым кормопроизводством.',
+        crops: [
+          { name: 'Кормовые / пустынные пастбища', score: 93 },
+          { name: 'Засухоустойчивое просо/сорго', score: 68 },
+          { name: 'Очаговое орошение бахчевых', score: 62 }
+        ]
+      }
+    ];
+
+    let map, topoLayer, imageryLayer, customMarker;
+    let isSatellite = false;
+    let districtChartInstance = null;
+    let nationalChartInstance = null;
+
+    function getMarkerColor(wheat) {
+      if (wheat >= 20) return '#059669';
+      if (wheat >= 10) return '#d97706';
+      return '#e11d48';
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function findNearestDistrict(lat, lng) {
+      let best = districts[0];
+      let minDist = Infinity;
+      districts.forEach(d => {
+        const dist = haversineKm(lat, lng, d.lat, d.lng);
+        if (dist < minDist) {
+          minDist = dist;
+          best = d;
+        }
+      });
+      return { district: best, distanceKm: Math.round(minDist) };
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._agroToast);
+      window._agroToast = setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    function renderDistrictAnalysis(d, customLat = null, customLng = null, distKm = 0) {
+      const lat = customLat !== null ? customLat : d.lat;
+      const lng = customLng !== null ? customLng : d.lng;
+
+      const badge = document.getElementById('zoneBadge');
+      badge.textContent = d.zone;
+      if (d.wheat >= 20) {
+        badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 mb-1.5';
+      } else if (d.wheat >= 10) {
+        badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 mb-1.5';
+      } else {
+        badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 mb-1.5';
+      }
+
+      document.getElementById('districtTitle').textContent = customLat !== null && distKm > 8
+        ? `Точка (${d.name}, ~${distKm} км)`
+        : d.name;
+      document.getElementById('districtCoords').textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`;
+      document.getElementById('clickedCoordReadout').textContent = `Точка: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      document.getElementById('coordInput').value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      document.getElementById('districtSelect').value = d.id;
+
+      document.getElementById('yieldGrid').innerHTML = `
+        <div class="p-3 rounded-xl bg-stone-50 dark:bg-stone-950/70 border border-stone-200/80 dark:border-stone-800">
+          <div class="text-[11px] text-stone-500 dark:text-stone-400">Пшеница</div>
+          <div class="text-base font-bold text-stone-900 dark:text-stone-100 mt-0.5">${d.wheat} ц/га</div>
+        </div>
+        <div class="p-3 rounded-xl bg-stone-50 dark:bg-stone-950/70 border border-stone-200/80 dark:border-stone-800">
+          <div class="text-[11px] text-stone-500 dark:text-stone-400">Ячмень</div>
+          <div class="text-base font-bold text-stone-900 dark:text-stone-100 mt-0.5">${d.barley} ц/га</div>
+        </div>
+        <div class="p-3 rounded-xl bg-stone-50 dark:bg-stone-950/70 border border-stone-200/80 dark:border-stone-800">
+          <div class="text-[11px] text-stone-500 dark:text-stone-400 truncate">${d.otherLabel}</div>
+          <div class="text-sm font-bold text-agro-600 dark:text-emerald-400 mt-0.5">${d.otherVal}</div>
+        </div>
+      `;
+
+      document.getElementById('moistureScore').textContent = `Индекс влаги: ${d.moisture}/100`;
+      document.getElementById('algoSummary').textContent = d.recommendation;
+      document.getElementById('cropScores').innerHTML = d.crops.map(c => `
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs font-medium text-stone-700 dark:text-stone-300">
+            <span>${c.name}</span>
+            <span>${c.score}% пригодности</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-emerald-900/10 dark:bg-stone-800 overflow-hidden">
+            <div class="h-full rounded-full bg-agro-500" style="width: ${c.score}%"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function initMap() {
+      map = L.map('map').setView([52.8, 63.8], 6);
+
+      topoLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles © Esri',
+        maxZoom: 18
+      });
+
+      imageryLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles © Esri',
+        maxZoom: 18
+      });
+
+      topoLayer.addTo(map);
+
+      districts.forEach(d => {
+        const marker = L.circleMarker([d.lat, d.lng], {
+          radius: 9,
+          fillColor: getMarkerColor(d.wheat),
+          color: '#ffffff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.9
+        }).addTo(map);
+
+        marker.bindPopup(`<b>${d.name}</b><br/>Пшеница: ${d.wheat} ц/га<br/>Ячмень: ${d.barley} ц/га`);
+        marker.on('click', () => {
+          if (customMarker) {
+            map.removeLayer(customMarker);
+            customMarker = null;
+          }
+          renderDistrictAnalysis(d);
+        });
+      });
+
+      map.on('click', (e) => {
+        const { lat, lng } = e.latlng;
+        placeCustomPoint(lat, lng);
+      });
+    }
+
+    function placeCustomPoint(lat, lng) {
+      if (customMarker) map.removeLayer(customMarker);
+      customMarker = L.marker([lat, lng]).addTo(map);
+      const { district, distanceKm } = findNearestDistrict(lat, lng);
+      customMarker.bindPopup(`Точка: ${lat.toFixed(4)}, ${lng.toFixed(4)}<br/>Ближайший район: <b>${district.name}</b> (${distanceKm} км)`).openPopup();
+      renderDistrictAnalysis(district, lat, lng, distanceKm);
+    }
+
+    function initCharts() {
+      const dCtx = document.getElementById('districtChart').getContext('2d');
+      districtChartInstance = new Chart(dCtx, {
+        type: 'bar',
+        data: {
+          labels: districts.map(d => d.name.replace(' район', '')),
+          datasets: [
+            {
+              label: 'Пшеница (ц/га)',
+              data: districts.map(d => d.wheat),
+              backgroundColor: '#2d6a4f',
+              borderRadius: 6
+            },
+            {
+              label: 'Ячмень (ц/га)',
+              data: districts.map(d => d.barley),
+              backgroundColor: '#d97706',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top' }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: 'ц/га' }
+            }
+          }
+        }
+      });
+
+      const nCtx = document.getElementById('nationalChart').getContext('2d');
+      nationalChartInstance = new Chart(nCtx, {
+        type: 'line',
+        data: {
+          labels: ['2021', '2022', '2023', '2024', '2025'],
+          datasets: [
+            {
+              label: 'Зерновые и бобовые (тыс. т)',
+              data: [16375.9, 22030.5, 17096.6, 25204.8, 25946.3],
+              borderColor: '#1b4332',
+              backgroundColor: 'rgba(27, 67, 50, 0.12)',
+              fill: true,
+              tension: 0.3
+            },
+            {
+              label: 'Масличные культуры (тыс. т)',
+              data: [2430.1, 3051.3, 2183.8, 3337.6, 4948.5],
+              borderColor: '#d97706',
+              backgroundColor: 'rgba(217, 119, 6, 0.15)',
+              fill: true,
+              tension: 0.3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top' }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: 'тыс. тонн' }
+            }
+          }
+        }
+      });
+    }
+
+    function applyChartTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#d6d3d1' : '#57534e';
+      const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+      [districtChartInstance, nationalChartInstance].forEach(chart => {
+        if (!chart) return;
+        chart.options.plugins.legend.labels.color = textColor;
+        chart.options.scales.y.ticks.color = textColor;
+        chart.options.scales.y.title.color = textColor;
+        chart.options.scales.y.grid.color = gridColor;
+        chart.options.scales.x.ticks.color = textColor;
+        chart.options.scales.x.grid.color = gridColor;
+        chart.update();
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        if (localStorage.getItem('agrogeo-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        try {
+          localStorage.setItem('agrogeo-theme', isDark ? 'dark' : 'light');
+        } catch (e) {}
+        applyChartTheme();
+      });
+
+      const select = document.getElementById('districtSelect');
+      select.innerHTML = districts.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      select.addEventListener('change', (e) => {
+        const d = districts.find(item => item.id === e.target.value);
+        if (!d) return;
+        if (customMarker) {
+          map.removeLayer(customMarker);
+          customMarker = null;
+        }
+        map.setView([d.lat, d.lng], 8);
+        renderDistrictAnalysis(d);
+      });
+
+      initMap();
+      initCharts();
+      applyChartTheme();
+      renderDistrictAnalysis(districts[0]);
+
+      document.getElementById('coordForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const raw = document.getElementById('coordInput').value.trim();
+        const parts = raw.split(/[,\s]+/).map(Number);
+        if (parts.length < 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) {
+          showToast('Введите широту и долготу через запятую, например: 53.2148, 63.6277');
+          return;
+        }
+        const [lat, lng] = parts;
+        map.setView([lat, lng], 8);
+        placeCustomPoint(lat, lng);
+      });
+
+      document.getElementById('layerToggleBtn').addEventListener('click', () => {
+        isSatellite = !isSatellite;
+        if (isSatellite) {
+          map.removeLayer(topoLayer);
+          imageryLayer.addTo(map);
+          document.getElementById('layerLabel').textContent = 'Топокарта';
+        } else {
+          map.removeLayer(imageryLayer);
+          topoLayer.addTo(map);
+          document.getElementById('layerLabel').textContent = 'Спутник';
+        }
+      });
+
+      document.getElementById('resetMapBtn').addEventListener('click', () => {
+        if (customMarker) {
+          map.removeLayer(customMarker);
+          customMarker = null;
+        }
+        map.setView([52.8, 63.8], 6);
+        renderDistrictAnalysis(districts[0]);
+      });
+
+      document.getElementById('copySummaryBtn').addEventListener('click', () => {
+        const title = document.getElementById('districtTitle').textContent;
+        const zone = document.getElementById('zoneBadge').textContent;
+        const rec = document.getElementById('algoSummary').textContent;
+        const text = `${title} (${zone}). Рекомендация: ${rec}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Вывод скопирован в буфер')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Вывод скопирован в буфер');
+        } catch (err) {
+          showToast('Не удалось скопировать');
+        }
+        document.body.removeChild(ta);
+      }
+
+      const tabRegionBtn = document.getElementById('tabRegionBtn');
+      const tabNationalBtn = document.getElementById('tabNationalBtn');
+      const regionView = document.getElementById('regionView');
+      const nationalView = document.getElementById('nationalView');
+
+      tabRegionBtn.addEventListener('click', () => {
+        regionView.classList.remove('hidden');
+        nationalView.classList.add('hidden');
+        tabRegionBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white text-agro-700 shadow-sm transition-colors';
+        tabNationalBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-emerald-100 hover:bg-agro-500 transition-colors';
+        setTimeout(() => map.invalidateSize(), 100);
+      });
+
+      tabNationalBtn.addEventListener('click', () => {
+        nationalView.classList.remove('hidden');
+        regionView.classList.add('hidden');
+        tabNationalBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white text-agro-700 shadow-sm transition-colors';
+        tabRegionBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-emerald-100 hover:bg-agro-500 transition-colors';
+      });
+
+      document.querySelectorAll('.nat-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.series;
+          document.querySelectorAll('.nat-filter-btn').forEach(b => {
+            b.className = b === btn
+              ? 'nat-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-agro-600 text-white'
+              : 'nat-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-100 text-stone-700 hover:bg-stone-200';
+          });
+          nationalChartInstance.data.datasets[0].hidden = (mode === 'oil');
+          nationalChartInstance.update();
+        });
+      });
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    });
+  </script>
+</body>
+</html>
